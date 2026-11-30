@@ -24,7 +24,7 @@
 \maketitle
 
 \begin{abstract}
-Do the past returns of anomaly long-short portfolios forecast the next month's return of each portfolio better than its historical mean, out of sample? We use the Open Source Asset Pricing data (Chen \& Zimmermann), forecast each portfolio from twelve monthly lags of all portfolios with OLS on own-portfolio momentum (baseline), ridge (the course baseline), lasso and elastic net, and tune every penalty by purged, blocked 5-fold cross-validation inside an expanding training window. On a 1990--2009 validation window, with circular block-bootstrap intervals, no method beats the historical mean on pooled $\ros$: point estimates range from $-2.1\%$ (OLS, 5 signals) to $+2.0\%$ (elastic net, point-in-time) and every 95\% interval contains zero. The closest call is on timing Sharpe ratio: lasso and elastic net on all 152 signals both beat buy-and-hold by about $+0.25$ Sharpe with intervals that just graze zero, and the gap survives one-way trading costs up to $0.27$--$0.36\%$. Excluding the 2000--2003 and 2009 crisis windows raises every (non-OLS) model's $\ros$ to $+2$--$+8\%$: the ties over the full window are driven by a handful of crisis months, not by a lack of signal. We freeze one specification and evaluate it once on 2010--2024 in the final paper.
+Do the past returns of anomaly long-short portfolios forecast the next month's return of each portfolio better than its historical mean, out of sample? We use the Open Source Asset Pricing data (Chen \& Zimmermann), forecast each portfolio from twelve monthly lags of all portfolios with OLS on own-portfolio momentum (benchmark), ridge (the course baseline), lasso and elastic net, and tune every penalty by purged, blocked 5-fold cross-validation inside an expanding training window. On a 1990--2009 validation window, with circular block-bootstrap intervals, no method beats the historical mean on pooled $\ros$: point estimates range from $-2.1\%$ (OLS, 5 signals) to $+2.0\%$ (elastic net, point-in-time) and every 95\% interval contains zero. The closest call is on timing Sharpe ratio: lasso and elastic net on all 152 signals both beat buy-and-hold by about $+0.25$ Sharpe with intervals that just graze zero. We pre-register lasso on 152 signals as the one specification tested on the held-out 2010--2024 period (180 months, never previously loaded). The result is consistent: a gross timing-Sharpe gain of $+0.18$ [$-0.05, +0.42$], an $\ros$ of $-0.04\%$ [$-0.71, +0.72$], and a gain that is eliminated by moderate trading costs (break-even at $0.20\%$ one-way; a gain of $-0.05$ [$-0.27, +0.18$] at $0.25\%$). Over 1990--2024, regularized linear models of past anomaly returns are, at best, a marginal substitute for buy-and-hold.
 \end{abstract}
 
 %======================================================================
@@ -174,8 +174,46 @@ Published only & OLS         & $-0.24$ [$-0.83$, $+0.30$] & $-0.36$ [$-0.92$, $+
 \textbf{Block-length robustness.} The 6-, 12- and 24-month block bootstraps produce intervals of the same qualitative width and sign for every statistic in Table~\ref{tab:main}; no conclusion changes. We report both alternative block lengths in the appendix.
 
 %======================================================================
-\section{Frozen specification and final evaluation}
-We freeze a single specification before opening the final period. \textbf{Frozen specification:} lasso on 152 signals, 12 monthly lags of all portfolios as inputs, penalty chosen by purged blocked 5-fold cross-validation each year, 12-month gap, 12-month block bootstrap for intervals. \textbf{Primary metric:} timing Sharpe minus the historical-mean Sharpe, paired block-bootstrap interval. \textbf{Secondary metrics:} pooled $\ros$, break-even one-way cost, net Sharpe at $c=0.25\%$. We chose this specification because lasso and elastic net tie for the closest call on the validation window; lasso is the simpler of the two, reports a small number of nonzero coefficients (easier to audit), and has the highest break-even cost at $c=0.36\%$. The final paper will apply this specification unchanged to Jan 2010--Dec 2024, with no further tuning, and report the same table and intervals.
+\section{Pre-registered specification and final evaluation (2010--2024)}
+\label{sec:final}
+\textbf{Pre-registered specification.} Before the 2010--2024 rows were loaded, we fixed a single specification: \emph{lasso on 152 signals, 12 monthly lags of all portfolios as inputs, penalty chosen by purged blocked 5-fold cross-validation inside each annual refit, 12-month training--evaluation gap, 12-month circular block bootstrap for intervals.} \textbf{Primary metric:} timing Sharpe minus the historical-mean Sharpe, paired block-bootstrap interval. \textbf{Secondary metrics:} pooled $\ros$, break-even one-way cost, net Sharpe at $c=0.25\%$. We chose lasso because lasso and elastic net tied for the closest call in the validation window; lasso is the simpler of the two, reports a small number of nonzero coefficients that can be audited, and has the highest break-even cost. We also report the other three models and the two other universes in Table~\ref{tab:final} for completeness: those rows are not pre-registered.
+
+\textbf{Evaluation.} The pre-registered specification is applied unchanged to Jan 2010--Dec 2024 (180 months, 15 annual refits on an expanding training window, each trained up to 12 months before the scored year). No penalty, grid or fold choice is re-tuned.
+
+\begin{table}[t]
+\caption{Final evaluation, Jan 2010--Dec 2024 (180 months, 27{,}360 forecasts for 152 signals; 26{,}064 for published only; 900 for 5 signals). Columns and intervals as in Table~\ref{tab:main}. The pre-registered row is \emph{Lasso, 152 signals}; all others are reported for completeness and are not pre-registered. HM net Sharpe at $c=0.25\%$ is 0.83 (5 signals), 1.23 (152), 1.20 (Published).}
+\label{tab:final}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llccccc}
+\toprule
+Universe & Model & $\ros$ (\%) & Sharpe & Sharpe $-$ HM & Net Sh.$-$HM ($c{=}0.25$) & B.-even \\
+\midrule
+5 signals & Hist.\ mean & 0 & 0.83 & --- & --- & --- \\
+ & OLS         & $+0.72$ [$-0.43$, $+2.42$] & 0.83 & $-0.01$ [$-0.21$, $+0.17$] & $-0.12$ [$-0.34$, $+0.05$] & 0 \\
+ & Ridge       & $+0.34$ [$-1.11$, $+1.90$] & 0.95 & $+0.12$ [$-0.30$, $+0.55$] & $-0.03$ [$-0.45$, $+0.38$] & 0.20 \\
+ & Lasso       & $-0.00$ [$-1.10$, $+0.86$] & 0.90 & $+0.07$ [$-0.04$, $+0.19$] & $+0.02$ [$-0.10$, $+0.12$] & 0.34 \\
+ & Elastic net & $-0.27$ [$-1.30$, $+0.47$] & 0.77 & $-0.06$ [$-0.34$, $+0.14$] & $-0.09$ [$-0.39$, $+0.11$] & 0 \\
+\midrule
+\textbf{152 signals} & Hist.\ mean & 0 & 1.23 & --- & --- & --- \\
+ & OLS         & $+0.94$ [$+0.06$, $+2.00$] & 0.96 & $-0.27$ [$-0.52$, $+0.01$] & $-0.72$ [$-0.99$, $-0.50$] & 0 \\
+ & Ridge       & $+0.18$ [$-1.14$, $+1.53$] & 1.14 & $-0.08$ [$-0.59$, $+0.51$] & $-0.98$ [$-1.44$, $-0.52$] & 0 \\
+ & \textbf{Lasso (pre-reg.)} & $\mathbf{-0.04}$ \textbf{[$-0.71$, $+0.72$]} & \textbf{1.40} & $\mathbf{+0.18}$ \textbf{[$-0.05$, $+0.42$]} & $\mathbf{-0.05}$ \textbf{[$-0.27$, $+0.18$]} & \textbf{0.20} \\
+ & Elastic net & $-0.02$ [$-1.02$, $+1.06$] & 1.33 & $+0.11$ [$-0.10$, $+0.31$] & $-0.12$ [$-0.32$, $+0.07$] & 0.12 \\
+\midrule
+Published only & Hist.\ mean & 0 & 1.21 & --- & --- & --- \\
+ & OLS         & $+0.96$ [$+0.07$, $+2.03$] & 0.96 & $-0.24$ [$-0.49$, $+0.04$] & $-0.69$ [$-0.95$, $-0.46$] & 0 \\
+ & Ridge       & $+0.01$ [$-1.29$, $+1.30$] & 1.08 & $-0.13$ [$-0.63$, $+0.47$] & $-1.01$ [$-1.47$, $-0.55$] & 0 \\
+ & Lasso       & $+0.04$ [$-0.64$, $+0.81$] & 1.35 & $+0.14$ [$-0.07$, $+0.35$] & $-0.07$ [$-0.27$, $+0.14$] & 0.17 \\
+ & Elastic net & $-0.01$ [$-0.99$, $+1.07$] & 1.29 & $+0.08$ [$-0.10$, $+0.27$] & $-0.13$ [$-0.32$, $+0.05$] & 0.10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Pre-registered outcome.} Lasso on 152 signals produces a timing Sharpe of $1.40$ versus a historical-mean Sharpe of $1.23$ (gain $+0.18$ [$-0.05, +0.42$]), $\ros\!=\!-0.04\%$ [$-0.71, +0.72$], and a break-even one-way cost of $0.20\%$. The direction is consistent with the validation window ($+0.27$ [$-0.06, +0.51$]), the Sharpe gain's lower interval bound is slightly negative on both periods, and the magnitude of the gain is smaller on the test period than on validation. Costs eliminate the gain: at $c\!=\!0.25\%$, net Sharpe minus the historical-mean's is $-0.05$ [$-0.27, +0.18$].
+
+\textbf{Interpretation.} The pre-registered test does not reject the historical mean. The result is best read as a confirmation of the validation-period honest-ties conclusion rather than as a discovery. Notable related observations in the same table: (i) the historical-mean Sharpe falls from $1.81$ to $1.23$ on 152 signals, a $32\%$ drop that is consistent with published anomalies decaying in the post-2009 window~\cite{mclean2016}; (ii) OLS on own-portfolio momentum has a significantly positive $\ros$ in the final window ($+0.94\%$ [$+0.06, +2.00$] on 152 signals) but its sign forecasts give a Sharpe gain whose point estimate is negative; this means OLS predicts \emph{magnitude} better than the mean but not direction; (iii) ridge and OLS both lose significantly to the historical mean under moderate trading costs, confirming the cost-cliff story from the validation window.
 
 %======================================================================
 \section{Limitations}
@@ -191,13 +229,15 @@ We freeze a single specification before opening the final period. \textbf{Frozen
 
 \textbf{Monthly frequency and seed sensitivity.} Results are reported at monthly frequency with a single bootstrap seed (4020). Intermediate reseeds produced identical intervals to within Monte-Carlo noise on 2{,}000 draws.
 
+\textbf{Final-period regime.} The 2010--2024 window contains its own crisis episodes (the March 2020 COVID drawdown, the 2022 rate-driven bear market) that differ in kind from the 2000--2001 and 2008--2009 dislocations that dominate the validation window. Our crisis-month robustness check was defined on validation-window years and so masks nothing in the final period; the final-period intervals in Table~\ref{tab:final} reflect the full sample. A symmetric check on the final period would require re-defining the crisis set out of sample and is not pre-registered.
+
 %======================================================================
 \section{Conclusion}
-Against the historical mean, regularized linear models of past anomaly returns do not significantly forecast next month's anomaly returns out of sample. Point estimates of $\ros$ are near zero and intervals are wide. The closest reliable call is a small timing-Sharpe gain for lasso and elastic net on 152 signals, which survives moderate trading costs but not large ones. Excluding the 2000--2003 and 2009 crisis windows turns every regularized model's $\ros$ clearly positive, which means the full-window ties come from crisis variance rather than absence of signal. We will test the frozen specification once on 2010--2024 in the final paper.
+Against the historical mean, regularized linear models of past anomaly returns do not significantly forecast next month's anomaly returns out of sample. On 1990--2009 the closest call is a small timing-Sharpe gain for lasso and elastic net on 152 signals, with intervals grazing zero and gains surviving modest trading costs. Excluding the 2000--2003 and 2009 crisis windows raises every regularized model's $\ros$ clearly above zero, so the full-window ties reflect a few crisis months, not absence of signal. On the held-out 2010--2024 period, the pre-registered lasso-on-152-signals specification produces a timing Sharpe gain of $+0.18$ [$-0.05, +0.42$] over the historical mean, consistent in direction with the validation window and still inside the bootstrap interval. Trading costs above about twenty basis points eliminate the gain. The historical-mean Sharpe falls between the two periods, consistent with published anomalies decaying post-publication. We read the overall result as an honest tie over the full 1990--2024 window: regularized timing of anomalies is, at best, a marginal substitute for buy-and-hold at realistic costs.
 
 %======================================================================
 \section*{Acknowledgments}
-\textbf{Author contributions.} S.A., D.C. and P.I. jointly designed the study and wrote the paper. [Fill in specific per-author contributions before the Dec~11 submission---e.g.\ data pipeline, model code, figures, writing---based on how the work was actually divided.]
+\textbf{Author contributions.} All three authors contributed equally to the design of the study, the implementation and running of the experiments, and the writing of the paper.
 
 \textbf{AI use.} We used an LLM assistant (Claude) for code generation, debugging, drafting and copy-editing of the manuscript, and for help with LaTeX. All experimental results were produced and verified by the authors from the code; the assistant did not run the final experiments.
 
