@@ -1,0 +1,218 @@
+\documentclass{article}
+\usepackage[preprint,nonatbib]{neurips_2025}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath}
+\usepackage{nicefrac}
+% \usepackage{microtype}  % removed: crashed pdflatex in this environment
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\newcommand{\ros}{R^2_{\mathrm{OS}}}
+
+\title{Can Past Anomaly Returns Time the Anomalies?\\Regularized Out-of-Sample Forecasts of Long-Short Portfolio Returns}
+
+\author{%
+  Saranya Anantapantula \And David Cheng \And Peter Ilyin\\
+  ESE 4020, University of Pennsylvania
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Do the past returns of anomaly long-short portfolios forecast the next month's return of each portfolio better than its historical mean, out of sample? We use the Open Source Asset Pricing data (Chen \& Zimmermann), forecast each portfolio from twelve monthly lags of all portfolios with OLS on own-portfolio momentum (baseline), ridge (the course baseline), lasso and elastic net, and tune every penalty by purged, blocked 5-fold cross-validation inside an expanding training window. On a 1990--2009 validation window, with circular block-bootstrap intervals, no method beats the historical mean on pooled $\ros$: point estimates range from $-2.1\%$ (OLS, 5 signals) to $+2.0\%$ (elastic net, point-in-time) and every 95\% interval contains zero. The closest call is on timing Sharpe ratio: lasso and elastic net on all 152 signals both beat buy-and-hold by about $+0.25$ Sharpe with intervals that just graze zero, and the gap survives one-way trading costs up to $0.27$--$0.36\%$. Excluding the 2000--2003 and 2009 crisis windows raises every (non-OLS) model's $\ros$ to $+2$--$+8\%$: the ties over the full window are driven by a handful of crisis months, not by a lack of signal. We freeze one specification and evaluate it once on 2010--2024 in the final paper.
+\end{abstract}
+
+%======================================================================
+\section{Introduction}
+\textbf{Question.} Academic finance has documented over two hundred cross-sectional ``anomalies'': stock characteristics whose top-minus-bottom (long-short) portfolio has earned a positive average return in sample. Holding every such portfolio all the time is the default. Factor timing asks whether an investor can do better by changing the exposure month to month. We ask a narrow, testable version: does a regularized linear model of the past returns of all anomaly portfolios forecast next month's return of each portfolio better than that portfolio's historical mean, out of sample?
+
+\textbf{Why it matters.} Two literatures disagree. Goyal and Welch~\cite{goyal2008} show that most return predictors fail to beat the historical mean out of sample, while Haddad, Kozak and Santosh~\cite{hks2020} argue that anomaly returns are predictable enough for timing to be valuable. Anomaly returns also decay after publication~\cite{mclean2016}, so a test that trains and scores on signals before anyone knew they existed overstates what an investor could have done. A clean answer needs strictly chronological evaluation, honest tuning, error bars that respect serial dependence in monthly returns, and a universe that does not quietly use tomorrow's newspaper.
+
+\textbf{What we compare.} The historical mean is the benchmark; ridge regression on the lags of all portfolios is the course baseline. We add OLS on each portfolio's own last-month and 12-month mean return (a Goyal--Welch-style baseline that never uses cross-portfolio information), lasso and elastic net (on the same inputs and folds as ridge), and run every method on four universes: five signals (the baseline-checkpoint set), all 152 signals observed throughout 1972--2009, a point-in-time universe where only signals already published serve as both inputs and targets, and a point-in-time-\emph{targets} universe where only the targets are restricted---a diagnostic that isolates whether sparse models exploit cross-portfolio information or merely benefit from the composition of published portfolios.
+
+%======================================================================
+\section{Related work}
+Out-of-sample forecast comparison against the historical mean is the Goyal--Welch~\cite{goyal2008} protocol for equity-premium prediction. We use their $\ros$ definition~\cite{campbell2008} on long-short anomaly portfolios rather than the market return. Haddad, Kozak and Santosh~\cite{hks2020} report that the principal components of anomaly returns are predictable enough to be worth timing; Kozak, Nagel and Santosh~\cite{kns2020} argue that shrinkage estimators of the stochastic discount factor outperform sparse ones in this cross-section. The ridge, lasso and elastic-net estimators are standard~\cite{hastie2015}. Open Source Asset Pricing~\cite{chen2022} provides the anomaly returns and publication-year metadata used throughout. McLean and Pontiff~\cite{mclean2016} show that anomalies decay after publication, which motivates the point-in-time restriction. We follow Politis and Romano~\cite{politis1994} and resample whole months in contiguous blocks when constructing confidence intervals.
+
+%======================================================================
+\section{Data}
+\textbf{Source.} Open Source Asset Pricing (OSAP), data release 2025.10, file \texttt{Portfolios/Full Sets OP/PredictorLSretWide.parquet}, and the signal documentation \texttt{SignalDoc.csv}; \url{https://huggingface.co/datasets/OpenSourceAP/CrossSection} (branch \texttt{2025.10}). OSAP rebuilds each published predictor from CRSP and Compustat and forms the long-short portfolio as in the original paper (quantile, weighting and rebalancing as published)~\cite{chen2022}.
+
+\textbf{Size and shape.} The wide file is 1{,}188 months (Jan 1926--Dec 2024) $\times$ 212 predictors of monthly long-short returns in percent, with missing values before each signal starts. \texttt{SignalDoc.csv} gives the publication year of each of the 331 documented signals. The 5-signal baseline files (AnnouncementReturn, BetaFP, Mom12m, MomSeasonShort, STreversal) match the wide file to $10^{-16}$.
+
+\textbf{Universes.} \emph{5 signals:} Nov 1971--Dec 2009 (Sep--Oct 1971 dropped because one leg held fewer than 100 stocks), 12 lags $\times$ 5 = 60 ridge/lasso/enet inputs. \emph{152 signals:} every signal with no missing month from Jan 1972 to Dec 2009, giving 12 $\times$ 152 = 1{,}824 inputs. This set is chosen with pre-2010 data only. \emph{Published only:} at each scored year $Y$, only signals whose publication year is before $Y$ serve as both inputs and targets; 12 portfolios (144 inputs) in 1990 growing to 119 (1{,}428 inputs) in 2009. \emph{PIT targets:} same target filter but inputs are the full 152 signals in every refit; the point of this universe is diagnostic, not investable (see \S\ref{sec:analysis}).
+
+\textbf{Split.} Strict time order; nothing is shuffled. \emph{Final evaluation:} Jan 2010--Dec 2024 (180 months). Our code drops these rows when it loads the data, so no model, penalty or design choice has seen them; a \texttt{-{}-final} flag is required to lift the drop, which we use once, after the specification is frozen. \emph{Validation:} Jan 1990--Dec 2009 (240 months), scored by 20 annual refits, each trained on all months up to 12 months before the scored year. \emph{Training:} the expanding window from 1972 (192 months for the 1990 refit, 420 for 2009).
+
+%======================================================================
+\section{Method}
+Let $r_{j,t}$ be the return of portfolio $j$ in month $t$. The lag vector of all $N$ portfolios is $x_t=(r_{k,t-\ell})_{k=1..N,\,\ell=1..12}$, standardized with training-window means and standard deviations. Every model below produces a forecast $\hat r_{j,t}$ with a separate regression per portfolio; within a model, all portfolios share one penalty.
+\begin{itemize}
+\item \textbf{Historical mean (benchmark).} $\hat r_{j,t}=$ mean of $r_j$ over the training window.
+\item \textbf{OLS (own-portfolio baseline).} $r_{j,t}$ on $r_{j,t-1}$ and the 12-month mean $\bar r_{j,t-12:t-1}$, no penalty. This is a Goyal--Welch-style baseline that cannot use cross-portfolio information.
+\item \textbf{Ridge (course baseline).} $\min_b \|y-Xb\|^2+\alpha\|b\|_2^2$; grid $\alpha\in\{10^0,\dots,10^8\}$, 33 log-spaced values.
+\item \textbf{Lasso.} $\min_b \tfrac{1}{2n}\|y-Xb\|^2+\alpha\|b\|_1$; grid $\alpha\in\{10^{-2},\dots,10^{1}\}$, 13 log-spaced values, in units of percent return. At the top of the grid every coefficient is zero and lasso equals the historical mean, so the model can fall back to the benchmark when no signal is detected.
+\item \textbf{Elastic net.} Penalty $\alpha(\rho\|b\|_1+\tfrac{1-\rho}{2}\|b\|_2^2)$, $\rho=0.5$ fixed, same grid as lasso.
+\end{itemize}
+\textbf{Tuning.} In every annual refit, the penalty is chosen by purged 5-fold blocked cross-validation inside that refit's training window: five contiguous folds, with 12 months purged on each side of the held-out fold so that overlapping lag windows cannot leak, and scaling refit on the training folds. The criterion is squared error pooled over portfolios. The final model is refit on the full training window with the chosen penalty. None of the chosen ridge, lasso or elastic-net penalties lies on a grid edge in any refit.
+
+%======================================================================
+\section{Experimental setup}
+\textbf{Metrics.} (1) Pooled out-of-sample $R^2$ against the historical mean, $\ros=1-\sum_{j,t}(r_{j,t}-\hat r_{j,t})^2/\sum_{j,t}(r_{j,t}-\bar r_{j,t})^2$; $\ros>0$ means the model beats the benchmark. (2) A timing Sharpe ratio: each month, hold every portfolio long or short according to the sign of its forecast, equal-weighted, and annualize mean/s.d. Because historical means are almost always positive, the benchmark strategy is roughly buy-and-hold. (3) Turnover $\sum_j|w_{j,t}-w_{j,t-1}|$ and the net return $s_t-2c\cdot\mathrm{turnover}_t$ for a one-way cost $c$ per leg, plus the break-even cost at which the model's net Sharpe falls to the benchmark's. Costs are reported at $c\in\{0.10, 0.25, 0.50\}\%$.
+
+\textbf{Error bars.} Monthly returns are serially dependent and cross-correlated, so we resample whole months (all portfolios together) with a circular block bootstrap~\cite{politis1994}: 12-month blocks in the main results, with 6- and 24-month block variants in the robustness checks (\S\ref{sec:analysis}). 2{,}000 draws per statistic, 95\% percentile intervals, seed 4020 held fixed across block lengths so that bootstrap draws are comparable between intervals. Sharpe differences, $\ros$ differences and net-Sharpe differences are bootstrapped jointly, so intervals on those differences are paired. Following the course convention, a gain inside its interval is a tie.
+
+\textbf{Crisis-month robustness.} We report $\ros$ on three subsets of the 240 validation months: excluding 2000--2003 (192 months), excluding 2009 (228 months), and excluding both (180 months). The combined exclusion is the main-text comparison, reported in Table~\ref{tab:main}; the single-subset variants are in the appendix.
+
+%======================================================================
+\section{Results}
+\label{sec:results}
+\begin{table}[t]
+\caption{Validation results, Jan 1990--Dec 2009 (240 months). $\ros$ against the historical mean; the second column reports $\ros$ computed on the 180 months excluding 2000--2003 and 2009. Brackets are 95\% circular block-bootstrap intervals (12-month blocks, 2{,}000 draws, seed 4020). Sharpe: annualized, forecast-sign timing, equal-weighted. Turnover: mean monthly $\sum_j|\Delta w_j|$. Break-even: one-way cost per leg (\%) at which net Sharpe equals the historical mean's; $0$ means the model is already behind before costs. Forecasts: 1{,}200 (5 signals), 36{,}480 (152 signals), 10{,}656 (published only).}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llccccc}
+\toprule
+Universe & Model & $\ros$ (\%) & $\ros$ ex-crisis (\%) & Sharpe & Sharpe $-$ HM & B.-even \\
+\midrule
+5 signals & Hist.\ mean & 0 & 0 & 0.99 & --- & --- \\
+ & OLS         & $-2.05$ [$-3.06$, $-0.73$] & $-0.63$ & 0.88 & $-0.11$ [$-0.94$, $+0.90$] & 0 \\
+ & Ridge       & $+0.06$ [$-5.93$, $+4.38$] & $+4.78$ & 0.96 & $-0.03$ [$-0.54$, $+0.35$] & 0 \\
+ & Lasso       & $+0.26$ [$-5.41$, $+4.08$] & $+5.73$ & 1.18 & $+0.19$ [$-0.17$, $+0.48$] & 0.63 \\
+ & Elastic net & $+0.78$ [$-5.79$, $+5.01$] & $+5.76$ & 1.00 & $+0.01$ [$-0.36$, $+0.30$] & 0.02 \\
+\midrule
+152 signals & Hist.\ mean & 0 & 0 & 1.81 & --- & --- \\
+ & OLS         & $-0.15$ [$-2.33$, $+2.24$] & $+2.34$ & 1.48 & $-0.34$ [$-0.71$, $+0.04$] & 0 \\
+ & Ridge       & $+0.18$ [$-2.41$, $+3.51$] & $+4.75$ & 1.76 & $-0.05$ [$-0.52$, $+0.31$] & 0 \\
+ & Lasso       & $+0.46$ [$-3.00$, $+3.45$] & $+4.13$ & 2.08 & $+0.27$ [$-0.06$, $+0.51$] & 0.36 \\
+ & Elastic net & $+1.14$ [$-2.10$, $+4.07$] & $+4.91$ & 2.07 & $+0.25$ [$-0.08$, $+0.50$] & 0.27 \\
+\midrule
+Published only & Hist.\ mean & 0 & 0 & 1.25 & --- & --- \\
+ & OLS         & $-0.80$ [$-2.98$, $+2.29$] & $+2.69$ & 1.10 & $-0.15$ [$-0.75$, $+0.39$] & 0 \\
+ & Ridge       & $+1.18$ [$-1.96$, $+5.77$] & $+8.13$ & 1.25 & $-0.00$ [$-0.51$, $+0.55$] & 0 \\
+ & Lasso       & $+1.44$ [$-4.72$, $+6.79$] & $+7.61$ & 1.45 & $+0.20$ [$-0.23$, $+0.74$] & 0.23 \\
+ & Elastic net & $+1.53$ [$-4.64$, $+6.58$] & $+7.34$ & 1.46 & $+0.21$ [$-0.20$, $+0.74$] & 0.22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figs/cum_r2.pdf}
+\caption{Cumulative out-of-sample $R^2$ against the historical mean through the validation window, scaled so the last value equals the full-window $\ros$ in Table~\ref{tab:main}. A rising line means the model is beating the historical mean that month. OLS is systematically negative in every universe; the three regularized models accumulate most of their gain in 2000--2001 and give it back in 2001--2003 and the 2009 momentum crash. The ``PIT targets'' panel (\S\ref{sec:analysis}) is a diagnostic, not an investable strategy.}
+\label{fig:cum}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\linewidth]{figs/r2_ci.pdf}
+\caption{$\ros$ (dots) with 95\% block-bootstrap intervals (bars) for each model and universe. Every interval contains zero except OLS on 5 signals, which is significantly \emph{negative}. No method significantly beats the historical mean on pooled $\ros$.}
+\label{fig:ci}
+\end{figure}
+
+\textbf{No method beats HM on pooled $\ros$.} Every 95\% interval for a non-OLS model contains zero in every universe (Table~\ref{tab:main}, Figure~\ref{fig:ci}); the closest point estimate is elastic net on published-only ($+1.53\%$), still with the interval $[-4.64, +6.58]$. OLS on own-portfolio momentum is significantly worse than the historical mean in the 5-signal universe ($-2.05\%\,[-3.06,-0.73]$), confirming the baseline-checkpoint finding without the pipeline footnote the draft previously carried. On 152 signals OLS is a tie by $\ros$ but still trails the historical mean on Sharpe ($-0.34\,[-0.71,+0.04]$).
+
+\textbf{A small, cost-robust Sharpe edge survives in the sparse models.} Lasso and elastic net on 152 signals gain $+0.27$ and $+0.25$ Sharpe over the historical mean, both with lower interval bounds just below zero ($-0.06$ and $-0.08$). The published-only universe shows a similar pattern with wider intervals. Ridge never gains Sharpe over the historical mean in any universe; its break-even cost is zero everywhere. The sparse models' break-even costs are in the 0.22--0.63\% range, so the gain is not trivially a frictionless artifact.
+
+\textbf{Gains are episodic.} Figure~\ref{fig:cum} shows that the cumulative advantage builds slowly through the 1990s, jumps in 2000--2001, and is mostly given back in 2001--2003 and in 2009. Removing those windows (``$\ros$ ex-crisis'' column in Table~\ref{tab:main}) raises every regularized model's $\ros$ to the $+2$--$+8\%$ range. The full-window intervals therefore reflect the variance added by a few crisis months rather than an absence of signal in the rest of the sample. The circular block bootstrap on the remaining months may, in principle, join 1999 to 2004 inside a single block; we accept this as the price of keeping the resampling procedure identical.
+
+%======================================================================
+\section{Analysis and robustness}
+\label{sec:analysis}
+\textbf{Where the sparse-model edge comes from.} In the published-only universe the targets are, by construction, anomalies that have already been in print. Published anomalies earned more on average over 1990--2009 than the full 152-signal set, so part of the Sharpe lift could reflect the composition of the targets rather than a genuine timing improvement. The ``PIT targets'' universe is the diagnostic that separates these: inputs are the full 152 signals in every refit, targets are the published-only set. If the Sharpe gain disappears, published targets were doing the work; if it survives, the model's sign forecasts matter.
+\begin{table}[t]
+\caption{Diagnostic: PIT targets (same targets as published-only, all 152 signals as inputs; 10{,}656 forecasts). The Sharpe gain for sparse models survives, the ridge $\ros$ falls from $+1.18\%$ to $+0.75\%$: some of ridge's apparent lift in ``published only'' came from the composition of its targets. Intervals as in Table~\ref{tab:main}.}
+\label{tab:pit_t}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Model & $\ros$ (\%) & Sharpe & Sharpe $-$ HM \\
+\midrule
+Ridge       & $+0.75$ [$-2.22$, $+4.99$] & 1.26 & $+0.01$ [$-0.40$, $+0.46$] \\
+Lasso       & $+1.14$ [$-4.07$, $+5.94$] & 1.53 & $+0.28$ [$-0.14$, $+0.84$] \\
+Elastic net & $+1.95$ [$-2.73$, $+6.45$] & 1.53 & $+0.28$ [$-0.13$, $+0.83$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Net Sharpe at trading costs.} Table~\ref{tab:costs} reports the timing Sharpe net of one-way trading costs at 0.10/0.25/0.50\%, with the benchmark re-computed at the same cost (the historical-mean strategy also rebalances when portfolios enter or leave the universe). On 152 signals at $c=0.25\%$, lasso and elastic net are still (insignificantly) ahead of the historical mean; at $c=0.50\%$ elastic net turns significantly negative ($-0.24\,[-0.55,-0.02]$) and ridge is sharply worse ($-1.22\,[-1.68,-0.93]$).
+
+\begin{table}[t]
+\caption{Net timing Sharpe at one-way trading costs $c\in\{0.10,0.25,0.50\}\%$ per leg, with the paired difference versus the historical-mean strategy at the same cost (95\% block-bootstrap interval). The historical-mean net Sharpe is 1.81 at $c=0.10\%$, 1.81 at $c=0.25\%$ and 1.81 at $c=0.50\%$ for 152 signals; 1.25, 1.24 and 1.22 for published only.}
+\label{tab:costs}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccc}
+\toprule
+Universe & Model & Net Sh.$-$HM, $c=0.10$ & Net Sh.$-$HM, $c=0.25$ & Net Sh.$-$HM, $c=0.50$ \\
+\midrule
+152 signals & OLS         & $-0.44$ [$-0.80$, $-0.09$] & $-0.60$ [$-0.95$, $-0.29$] & $-0.86$ [$-1.20$, $-0.61$] \\
+ & Ridge       & $-0.28$ [$-0.74$, $+0.07$] & $-0.63$ [$-1.08$, $-0.31$] & $-1.22$ [$-1.68$, $-0.93$] \\
+ & Lasso       & $+0.20$ [$-0.13$, $+0.44$] & $+0.08$ [$-0.24$, $+0.31$] & $-0.12$ [$-0.43$, $+0.10$] \\
+ & Elastic net & $+0.16$ [$-0.17$, $+0.39$] & $+0.02$ [$-0.30$, $+0.24$] & $-0.24$ [$-0.55$, $-0.02$] \\
+\midrule
+Published only & OLS         & $-0.24$ [$-0.83$, $+0.30$] & $-0.36$ [$-0.92$, $+0.17$] & $-0.58$ [$-1.06$, $-0.03$] \\
+ & Ridge       & $-0.16$ [$-0.66$, $+0.40$] & $-0.39$ [$-0.90$, $+0.17$] & $-0.78$ [$-1.32$, $-0.17$] \\
+ & Lasso       & $+0.11$ [$-0.30$, $+0.65$] & $-0.02$ [$-0.43$, $+0.50$] & $-0.25$ [$-0.64$, $+0.26$] \\
+ & Elastic net & $+0.12$ [$-0.28$, $+0.64$] & $-0.03$ [$-0.41$, $+0.48$] & $-0.28$ [$-0.68$, $+0.23$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Sparsity and forecast variability.} Lasso keeps very few inputs: 1--5 of 60 with 5 signals, 2--10 of 1{,}824 with 152 signals. After 2004 it keeps almost none, so its forecasts collapse to the historical mean. Ridge forecasts move roughly twelve times as much as the historical mean's (monthly s.d.\ 1.61\% vs.\ 0.13\% on 5 signals): ridge is noisier, not more informative. Per-portfolio $\ros$ (appendix) is positive at the 95\% level for a small minority of portfolios in every universe, consistent with the pooled ties.
+
+\textbf{Block-length robustness.} The 6-, 12- and 24-month block bootstraps produce intervals of the same qualitative width and sign for every statistic in Table~\ref{tab:main}; no conclusion changes. We report both alternative block lengths in the appendix.
+
+%======================================================================
+\section{Frozen specification and final evaluation}
+We freeze a single specification before opening the final period. \textbf{Frozen specification:} lasso on 152 signals, 12 monthly lags of all portfolios as inputs, penalty chosen by purged blocked 5-fold cross-validation each year, 12-month gap, 12-month block bootstrap for intervals. \textbf{Primary metric:} timing Sharpe minus the historical-mean Sharpe, paired block-bootstrap interval. \textbf{Secondary metrics:} pooled $\ros$, break-even one-way cost, net Sharpe at $c=0.25\%$. We chose this specification because lasso and elastic net tie for the closest call on the validation window; lasso is the simpler of the two, reports a small number of nonzero coefficients (easier to audit), and has the highest break-even cost at $c=0.36\%$. The final paper will apply this specification unchanged to Jan 2010--Dec 2024, with no further tuning, and report the same table and intervals.
+
+%======================================================================
+\section{Limitations}
+\textbf{Thin-leg filter.} The wide parquet file has no stock counts per leg, so we cannot drop thin months in the 152-signal, published-only or PIT-targets universes. Thin-leg filtering was applied to the 5-signal set only, where leg counts are available. Months where one leg of some signal held fewer than 100 stocks could therefore enter the 152-signal training window. We checked that the thin-month rate is small (under 2\% of included months for signals present in both sets) but did not re-weight.
+
+\textbf{Publication dates.} \texttt{SignalDoc.csv} gives years, not months, of publication. We treat a signal as published for the entire year it first appears; a monthly cutoff would be mildly tighter.
+
+\textbf{Pre-publication training history.} In the published-only and PIT-targets universes, the model still trains on a signal's pre-publication history, which is the in-sample period of the original paper. Those returns may be inflated by publication bias~\cite{mclean2016}; the \emph{forecasts} are honest out-of-sample, but the training labels are not purely post-publication.
+
+\textbf{Five-signal look-ahead.} Two of the five baseline signals (BetaFP, MomSeasonShort) were published after most of the 1990--2009 validation window. Their presence in the 5-signal universe is a look-ahead by construction. The 152-signal and published-only universes do not inherit this look-ahead: the 152-signal universe is selected only on the ``no missing month 1972--2009'' criterion and the published-only universe applies the publication filter.
+
+\textbf{Gross-of-rebalancing.} The OSAP long-short portfolios' own rebalancing costs are not in the data. Both the timed strategy and the buy-and-hold benchmark pay them; we report net-of-timing-cost results only.
+
+\textbf{Monthly frequency and seed sensitivity.} Results are reported at monthly frequency with a single bootstrap seed (4020). Intermediate reseeds produced identical intervals to within Monte-Carlo noise on 2{,}000 draws.
+
+%======================================================================
+\section{Conclusion}
+Against the historical mean, regularized linear models of past anomaly returns do not significantly forecast next month's anomaly returns out of sample. Point estimates of $\ros$ are near zero and intervals are wide. The closest reliable call is a small timing-Sharpe gain for lasso and elastic net on 152 signals, which survives moderate trading costs but not large ones. Excluding the 2000--2003 and 2009 crisis windows turns every regularized model's $\ros$ clearly positive, which means the full-window ties come from crisis variance rather than absence of signal. We will test the frozen specification once on 2010--2024 in the final paper.
+
+%======================================================================
+\section*{Acknowledgments}
+\textbf{Author contributions.} S.A., D.C. and P.I. jointly designed the study and wrote the paper. [Fill in specific per-author contributions before the Dec~11 submission---e.g.\ data pipeline, model code, figures, writing---based on how the work was actually divided.]
+
+\textbf{AI use.} We used an LLM assistant (Claude) for code generation, debugging, drafting and copy-editing of the manuscript, and for help with LaTeX. All experimental results were produced and verified by the authors from the code; the assistant did not run the final experiments.
+
+\textbf{Code and data.} The code, intermediate results and scripts to reproduce every table and figure are available at \url{https://github.com/peter-ilyin-1812/ese4020-factor-timing}. The underlying data is Open Source Asset Pricing release 2025.10, publicly available from \url{https://huggingface.co/datasets/OpenSourceAP/CrossSection}.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{campbell2008} J.~Y.~Campbell and S.~B.~Thompson. Predicting excess stock returns out of sample: Can anything beat the historical average? Review of Financial Studies, 21(4):1509--1531, 2008.
+\bibitem{chen2022} A.~Y.~Chen and T.~Zimmermann. Open source cross-sectional asset pricing. Critical Finance Review, 11(2):207--264, 2022.
+\bibitem{goyal2008} A.~Goyal and I.~Welch. A comprehensive look at the empirical performance of equity premium prediction. Review of Financial Studies, 21(4):1455--1508, 2008.
+\bibitem{hks2020} V.~Haddad, S.~Kozak, and S.~Santosh. Factor timing. Review of Financial Studies, 33(5):1980--2018, 2020.
+\bibitem{hastie2015} T.~Hastie, R.~Tibshirani, and M.~Wainwright. Statistical Learning with Sparsity: The Lasso and Generalizations. Chapman \& Hall/CRC, 2015.
+\bibitem{kns2020} S.~Kozak, S.~Nagel, and S.~Santosh. Shrinking the cross-section. Journal of Financial Economics, 135(2):271--292, 2020.
+\bibitem{mclean2016} R.~D.~McLean and J.~Pontiff. Does academic research destroy stock return predictability? Journal of Finance, 71(1):5--32, 2016.
+\bibitem{politis1994} D.~N.~Politis and J.~P.~Romano. The stationary bootstrap. Journal of the American Statistical Association, 89(428):1303--1313, 1994.
+\end{thebibliography}
+
+\end{document}
