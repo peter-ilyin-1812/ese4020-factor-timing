@@ -17,14 +17,13 @@
 
 \author{%
   Saranya Anantapantula \And David Cheng \And Peter Ilyin\\
-  ESE 4020, University of Pennsylvania
 }
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Do the past returns of anomaly long-short portfolios forecast the next month's return of each portfolio better than its historical mean, out of sample? We use the Open Source Asset Pricing data (Chen \& Zimmermann), forecast each portfolio from twelve monthly lags of all portfolios with OLS on own-portfolio momentum (benchmark), ridge (the course baseline), lasso and elastic net, and tune every penalty by purged, blocked 5-fold cross-validation inside an expanding training window. On a 1990--2009 validation window, with circular block-bootstrap intervals, no method beats the historical mean on pooled $\ros$: point estimates range from $-2.1\%$ (OLS, 5 signals) to $+2.0\%$ (elastic net, point-in-time) and every 95\% interval contains zero. The closest call is on timing Sharpe ratio: lasso and elastic net on all 152 signals both beat buy-and-hold by about $+0.25$ Sharpe with intervals that just graze zero. We pre-register lasso on 152 signals as the one specification tested on the held-out 2010--2024 period (180 months, never previously loaded). The result is consistent: a gross timing-Sharpe gain of $+0.18$ [$-0.05, +0.42$], an $\ros$ of $-0.04\%$ [$-0.71, +0.72$], and a gain that is eliminated by moderate trading costs (break-even at $0.20\%$ one-way; a gain of $-0.05$ [$-0.27, +0.18$] at $0.25\%$). Over 1990--2024, regularized linear models of past anomaly returns are, at best, a marginal substitute for buy-and-hold.
+Do the past returns of anomaly long-short portfolios forecast the next month's return of each portfolio better than its historical mean, out of sample? We use the Open Source Asset Pricing data (Chen \& Zimmermann), forecast each portfolio from twelve monthly lags of all portfolios with OLS on own-portfolio momentum, ridge (the course baseline), lasso and elastic net, and tune every penalty by purged, blocked 5-fold cross-validation inside an expanding training window. On a 1990--2009 validation window, with circular block-bootstrap intervals, no method beats the historical mean on pooled $\ros$: point estimates range from $-2.1\%$ (OLS, 5 signals) to $+2.0\%$ (elastic net, point-in-time) and every 95\% interval contains zero. The closest call is on timing Sharpe ratio: lasso and elastic net on all 152 signals both beat buy-and-hold by about $+0.25$ Sharpe with intervals that just graze zero. We pre-register lasso on 152 signals as the one specification tested on the held-out 2010--2024 period (180 months, never previously loaded). The result is consistent: a gross timing-Sharpe gain of $+0.18$ [$-0.05, +0.42$], an $\ros$ of $-0.04\%$ [$-0.71, +0.72$], and a gain that is eliminated by moderate trading costs (break-even at $0.20\%$ one-way; a gain of $-0.05$ [$-0.27, +0.18$] at $0.25\%$). Over 1990--2024, regularized linear models of past anomaly returns are, at best, a marginal substitute for buy-and-hold.
 \end{abstract}
 
 %======================================================================
@@ -110,14 +109,7 @@ Published only & Hist.\ mean & 0 & 0 & 1.25 & --- & --- \\
 \label{fig:cum}
 \end{figure}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.72\linewidth]{figs/r2_ci.pdf}
-\caption{$\ros$ (dots) with 95\% block-bootstrap intervals (bars) for each model and universe. Every interval contains zero except OLS on 5 signals, which is significantly \emph{negative}. No method significantly beats the historical mean on pooled $\ros$.}
-\label{fig:ci}
-\end{figure}
-
-\textbf{No method beats HM on pooled $\ros$.} Every 95\% interval for a non-OLS model contains zero in every universe (Table~\ref{tab:main}, Figure~\ref{fig:ci}); the closest point estimate is elastic net on published-only ($+1.53\%$), still with the interval $[-4.64, +6.58]$. OLS on own-portfolio momentum is significantly worse than the historical mean in the 5-signal universe ($-2.05\%\,[-3.06,-0.73]$), confirming the baseline-checkpoint finding without the pipeline footnote the draft previously carried. On 152 signals OLS is a tie by $\ros$ but still trails the historical mean on Sharpe ($-0.34\,[-0.71,+0.04]$).
+\textbf{No method beats HM on pooled $\ros$.} Every 95\% interval for a non-OLS model contains zero in every universe (Table~\ref{tab:main}); the closest point estimate is elastic net on published-only ($+1.53\%$), still with the interval $[-4.64, +6.58]$. OLS on own-portfolio momentum is significantly worse than the historical mean in the 5-signal universe ($-2.05\%\,[-3.06,-0.73]$), confirming the baseline-checkpoint finding without the pipeline footnote the draft previously carried. On 152 signals OLS is a tie by $\ros$ but still trails on Sharpe ($-0.34\,[-0.71,+0.04]$).
 
 \textbf{A small, cost-robust Sharpe edge survives in the sparse models.} Lasso and elastic net on 152 signals gain $+0.27$ and $+0.25$ Sharpe over the historical mean, both with lower interval bounds just below zero ($-0.06$ and $-0.08$). The published-only universe shows a similar pattern with wider intervals. Ridge never gains Sharpe over the historical mean in any universe; its break-even cost is zero everywhere. The sparse models' break-even costs are in the 0.22--0.63\% range, so the gain is not trivially a frictionless artifact.
 
@@ -144,34 +136,9 @@ Elastic net & $+1.95$ [$-2.73$, $+6.45$] & 1.53 & $+0.28$ [$-0.13$, $+0.83$] \\
 \end{tabular}
 \end{table}
 
-\textbf{Net Sharpe at trading costs.} Table~\ref{tab:costs} reports the timing Sharpe net of one-way trading costs at 0.10/0.25/0.50\%, with the benchmark re-computed at the same cost (the historical-mean strategy also rebalances when portfolios enter or leave the universe). On 152 signals at $c=0.25\%$, lasso and elastic net are still (insignificantly) ahead of the historical mean; at $c=0.50\%$ elastic net turns significantly negative ($-0.24\,[-0.55,-0.02]$) and ridge is sharply worse ($-1.22\,[-1.68,-0.93]$).
+\textbf{Net Sharpe at trading costs.} We bootstrap the timing Sharpe net of one-way trading costs at $c\in\{0.10,0.25,0.50\}\%$ against the same-cost historical mean. On 152 signals at $c=0.25\%$, lasso and elastic net are still (insignificantly) ahead of the historical mean (differences $+0.08$ [$-0.24,+0.31$] and $+0.02$ [$-0.30,+0.24$]); at $c=0.50\%$ elastic net turns significantly negative ($-0.24\,[-0.55,-0.02]$) and ridge is sharply worse ($-1.22\,[-1.68,-0.93]$).
 
-\begin{table}[t]
-\caption{Net timing Sharpe at one-way trading costs $c\in\{0.10,0.25,0.50\}\%$ per leg, with the paired difference versus the historical-mean strategy at the same cost (95\% block-bootstrap interval). The historical-mean net Sharpe is 1.81 at $c=0.10\%$, 1.81 at $c=0.25\%$ and 1.81 at $c=0.50\%$ for 152 signals; 1.25, 1.24 and 1.22 for published only.}
-\label{tab:costs}
-\centering
-\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{llccc}
-\toprule
-Universe & Model & Net Sh.$-$HM, $c=0.10$ & Net Sh.$-$HM, $c=0.25$ & Net Sh.$-$HM, $c=0.50$ \\
-\midrule
-152 signals & OLS         & $-0.44$ [$-0.80$, $-0.09$] & $-0.60$ [$-0.95$, $-0.29$] & $-0.86$ [$-1.20$, $-0.61$] \\
- & Ridge       & $-0.28$ [$-0.74$, $+0.07$] & $-0.63$ [$-1.08$, $-0.31$] & $-1.22$ [$-1.68$, $-0.93$] \\
- & Lasso       & $+0.20$ [$-0.13$, $+0.44$] & $+0.08$ [$-0.24$, $+0.31$] & $-0.12$ [$-0.43$, $+0.10$] \\
- & Elastic net & $+0.16$ [$-0.17$, $+0.39$] & $+0.02$ [$-0.30$, $+0.24$] & $-0.24$ [$-0.55$, $-0.02$] \\
-\midrule
-Published only & OLS         & $-0.24$ [$-0.83$, $+0.30$] & $-0.36$ [$-0.92$, $+0.17$] & $-0.58$ [$-1.06$, $-0.03$] \\
- & Ridge       & $-0.16$ [$-0.66$, $+0.40$] & $-0.39$ [$-0.90$, $+0.17$] & $-0.78$ [$-1.32$, $-0.17$] \\
- & Lasso       & $+0.11$ [$-0.30$, $+0.65$] & $-0.02$ [$-0.43$, $+0.50$] & $-0.25$ [$-0.64$, $+0.26$] \\
- & Elastic net & $+0.12$ [$-0.28$, $+0.64$] & $-0.03$ [$-0.41$, $+0.48$] & $-0.28$ [$-0.68$, $+0.23$] \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Sparsity and forecast variability.} Lasso keeps very few inputs: 1--5 of 60 with 5 signals, 2--10 of 1{,}824 with 152 signals. After 2004 it keeps almost none, so its forecasts collapse to the historical mean. Ridge forecasts move roughly twelve times as much as the historical mean's (monthly s.d.\ 1.61\% vs.\ 0.13\% on 5 signals): ridge is noisier, not more informative. Per-portfolio $\ros$ (appendix) is positive at the 95\% level for a small minority of portfolios in every universe, consistent with the pooled ties.
-
-\textbf{Block-length robustness.} The 6-, 12- and 24-month block bootstraps produce intervals of the same qualitative width and sign for every statistic in Table~\ref{tab:main}; no conclusion changes. We report both alternative block lengths in the appendix.
+\textbf{Sparsity and block-length robustness.} Lasso keeps very few inputs: 1--5 of 60 with 5 signals, 2--10 of 1{,}824 with 152 signals; after 2004 it keeps almost none, so its forecasts collapse to the historical mean. Ridge forecasts move roughly twelve times as much as the historical mean's on 5 signals (monthly s.d.\ 1.61\% vs.\ 0.13\%): ridge is noisier, not more informative. The 6-, 12- and 24-month block bootstraps produce intervals of the same qualitative width and sign for every statistic in Table~\ref{tab:main}; no conclusion changes.
 
 %======================================================================
 \section{Pre-registered specification and final evaluation (2010--2024)}
@@ -227,13 +194,11 @@ Published only & Hist.\ mean & 0 & 1.21 & --- & --- & --- \\
 
 \textbf{Gross-of-rebalancing.} The OSAP long-short portfolios' own rebalancing costs are not in the data. Both the timed strategy and the buy-and-hold benchmark pay them; we report net-of-timing-cost results only.
 
-\textbf{Monthly frequency and seed sensitivity.} Results are reported at monthly frequency with a single bootstrap seed (4020). Intermediate reseeds produced identical intervals to within Monte-Carlo noise on 2{,}000 draws.
-
-\textbf{Final-period regime.} The 2010--2024 window contains its own crisis episodes (the March 2020 COVID drawdown, the 2022 rate-driven bear market) that differ in kind from the 2000--2001 and 2008--2009 dislocations that dominate the validation window. Our crisis-month robustness check was defined on validation-window years and so masks nothing in the final period; the final-period intervals in Table~\ref{tab:final} reflect the full sample. A symmetric check on the final period would require re-defining the crisis set out of sample and is not pre-registered.
+\textbf{Final-period regime.} The 2010--2024 window contains its own crises (the March 2020 COVID drawdown, the 2022 bear market) that differ in kind from 2000--2001 and 2008--2009. Our crisis-month robustness check was defined on validation-window years and masks nothing in the final period; final-period intervals in Table~\ref{tab:final} reflect the full sample.
 
 %======================================================================
 \section{Conclusion}
-Against the historical mean, regularized linear models of past anomaly returns do not significantly forecast next month's anomaly returns out of sample. On 1990--2009 the closest call is a small timing-Sharpe gain for lasso and elastic net on 152 signals, with intervals grazing zero and gains surviving modest trading costs. Excluding the 2000--2003 and 2009 crisis windows raises every regularized model's $\ros$ clearly above zero, so the full-window ties reflect a few crisis months, not absence of signal. On the held-out 2010--2024 period, the pre-registered lasso-on-152-signals specification produces a timing Sharpe gain of $+0.18$ [$-0.05, +0.42$] over the historical mean, consistent in direction with the validation window and still inside the bootstrap interval. Trading costs above about twenty basis points eliminate the gain. The historical-mean Sharpe falls between the two periods, consistent with published anomalies decaying post-publication. We read the overall result as an honest tie over the full 1990--2024 window: regularized timing of anomalies is, at best, a marginal substitute for buy-and-hold at realistic costs.
+On the held-out 2010--2024 period, the pre-registered lasso-on-152-signals specification produces a timing Sharpe gain of $+0.18$ [$-0.05, +0.42$] over the historical mean---consistent in direction with validation but still inside the bootstrap interval, and eliminated by trading costs above about twenty basis points. The historical-mean Sharpe itself falls $32\%$ between the two periods, consistent with published anomalies decaying post-publication. Across the full 1990--2024 record, regularized linear timing of anomalies is, at best, a marginal substitute for buy-and-hold at realistic costs.
 
 %======================================================================
 \section*{Acknowledgments}
