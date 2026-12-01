@@ -1,30 +1,33 @@
 # ese 4020 - experiments after the baseline checkpoint
-# ridge (course baseline), lasso, elastic net on lagged anomaly long-short returns vs historical mean
-# same split, folds, gap and bootstrap as baseline.py. 2010-2024 is cut off before anything is built.
+# hist. mean, OLS (own-portfolio lag1 + mom12), ridge (course baseline), lasso, elastic net.
+# same split, folds, gap and bootstrap as baseline.py.
+# 2010-2024 is dropped at load time unless --final is set (frozen-spec evaluation).
 #
 # usage:
 #   python experiments.py --data data/ --out results_5/                                   # the 5 baseline signals
 #   python experiments.py --data PredictorLSretWide.parquet --out results_all/            # every signal observed 1972-2009
-#   python experiments.py --data PredictorLSretWide.parquet --doc SignalDoc.csv --pit --models hm,ridge --out results_pit/
-#       --pit: at each scored year Y, only signals published before Y are inputs or targets (publication year from SignalDoc)
-import argparse, glob, json, os, time
+#   python experiments.py --data PredictorLSretWide.parquet --doc SignalDoc.csv --pit --out results_pit/
+#       --pit: at each scored year Y, only signals published before Y are targets. --pit_mode both (default)
+#              also restricts inputs; --pit_mode targets keeps all inputs (diagnostic, not investable).
+#   python experiments.py --data PredictorLSretWide.parquet --final --out results_final/  # 2010-2024 eval, only after freeze
+import argparse, glob, json, os, pickle, time
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from sklearn.linear_model import enet_path
 
+from analysis import compute_results
+
 seed = 4020
 nlags, gap, K = 12, 12, 5
 minStocks = 100
-valStart, valEnd, testStart = "1990-01", "2009-12", "2010-01"
-nboot, blk = 2000, 12
+valStart, valEnd, testStart, testEnd = "1990-01", "2009-12", "2010-01", "2024-12"
 ridgeGrid = np.logspace(0, 8, 33)          # baseline used 1e0..1e6; widened because inputs go from 60 to ~1,800
 enetGrid = np.logspace(1, -2, 13)          # descending, in % return units; top of grid zeroes every coefficient
 l1s = {"lasso": 1.0, "enet": 0.5}
-costs = [0.10, 0.25, 0.50]                 # one-way cost, % of traded notional per leg
 
 
-def load(path, start):
+def load(path, start, final=False):
     if os.path.isdir(path):                # baseline csv format (has leg counts -> thin-month filter)
         df = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(path + "/*.csv"))])
         df["ym"] = pd.to_datetime(df.date).dt.to_period("M")
@@ -35,9 +38,11 @@ def load(path, start):
         R = pd.read_parquet(path)
         R.index = pd.to_datetime(R.pop("date")).dt.to_period("M")
         R = R.sort_index().loc[start:]
-    R = R[R.index < pd.Period(testStart)]  # test period never enters memory
-    if not os.path.isdir(path):
-        R = R.loc[:, R.notna().all()]      # signals observed every month 1972-2009 (chosen on dev data only)
+        # universe is always chosen on pre-2010 data so --final does not change which signals enter
+        pre = R[R.index < pd.Period(testStart)]
+        R = R.loc[:, pre.notna().all()]
+    if not final:
+        R = R[R.index < pd.Period(testStart)]
     return R
 
 
@@ -91,38 +96,12 @@ def pick(model, X, Y, grid, jobs):
     return int(err.argmin())
 
 
-# ---------- metrics (nan = portfolio not in the universe that month) ----------
-def r2(d, m):
-    ok = ~np.isnan(d["r"])
-    return 1 - ((d["r"] - d[m])[ok]**2).sum() / ((d["r"] - d["hm"])[ok]**2).sum()
-
-
-def strat(d, m):
-    return np.nanmean(np.sign(d[m]) * d["r"], axis=1)
-
-
-def sr(d, m, c=0.0):
-    s = strat(d, m)
-    if c:
-        s = s - 2 * c * turnover(d, m)
-    return np.sqrt(12) * s.mean() / s.std(ddof=1)
-
-
-def turnover(d, m):
-    # equal weight 1/N_t, long or short each portfolio by forecast sign; sum |w_t - w_{t-1}| per month
-    w = np.sign(d[m]) / np.sum(~np.isnan(d["r"]), axis=1, keepdims=True)
-    w = np.nan_to_num(w)
-    return np.r_[0, np.abs(np.diff(w, axis=0)).sum(1)]
-
-
-def boot(d, f, rng):
-    T = d["r"].shape[0]
-    out = np.empty(nboot)
-    for b in range(nboot):
-        st = rng.integers(0, T, size=int(np.ceil(T / blk)))
-        idx = np.concatenate([(s + np.arange(blk)) % T for s in st])[:T]
-        out[b] = f({k: v[idx] for k, v in d.items()})
-    return out
+def ols_predict(ztr, ytr, zva):
+    """Closed-form OLS with intercept via lstsq. ytr may be 1-D (per-portfolio target)."""
+    A = np.c_[np.ones(len(ztr)), ztr]
+    Av = np.c_[np.ones(len(zva)), zva]
+    b, *_ = np.linalg.lstsq(A, ytr, rcond=None)
+    return Av @ b
 
 
 if __name__ == "__main__":
@@ -132,16 +111,24 @@ if __name__ == "__main__":
     ap.add_argument("--start", default="1972-01")
     ap.add_argument("--doc", default=None)
     ap.add_argument("--pit", action="store_true")
-    ap.add_argument("--models", default="hm,ridge,lasso,enet")
+    ap.add_argument("--pit_mode", choices=["both", "targets"], default="both",
+                    help="both: restrict inputs and targets by publication year (investable). "
+                         "targets: restrict only targets (diagnostic, not investable).")
+    ap.add_argument("--final", action="store_true",
+                    help="evaluate on 2010-2024 instead of 1990-2009. Use ONLY after the spec is frozen.")
+    ap.add_argument("--models", default="hm,ols,ridge,lasso,enet")
     ap.add_argument("--jobs", type=int, default=-1)
     ap.add_argument("--budget", type=float, default=1e9, help="stop after this many seconds; rerun to resume")
     args = ap.parse_args()
+    if args.final:
+        print(f"WARNING: --final set. Evaluating on {testStart}..{testEnd}. "
+              f"This should only be run with the frozen specification.")
     os.makedirs(args.out, exist_ok=True)
-    rng = np.random.default_rng(seed)
     models = args.models.split(",")
+    assert models[0] == "hm", "hm must be first in --models"
     fitted = [m for m in models if m != "hm"]
 
-    R = load(args.data, args.start)
+    R = load(args.data, args.start, final=args.final)
     pub = None
     if args.pit:
         doc = pd.read_csv(args.doc).set_index("Acronym")
@@ -154,10 +141,16 @@ if __name__ == "__main__":
     X.columns = [f"{s}_{l}" for l, s in X.columns]
     keep = X.notna().all(axis=1)
     X, Y = X[keep], R[keep]
-    vm = Y.index[(Y.index >= pd.Period(valStart)) & (Y.index <= pd.Period(valEnd))]
-    assert vm.max() < pd.Period(testStart) and R.index.max() < pd.Period(testStart)
+    # own-portfolio OLS features: lag1 and 12-month mean ending at t-1
+    R_lag1 = R.shift(1).loc[Y.index]
+    R_mom12 = R.shift(1).rolling(12).mean().loc[Y.index]
 
-    import pickle
+    vStart, vEnd = (testStart, testEnd) if args.final else (valStart, valEnd)
+    vm = Y.index[(Y.index >= pd.Period(vStart)) & (Y.index <= pd.Period(vEnd))]
+    assert len(vm), f"no evaluation months in {vStart}..{vEnd}"
+    if not args.final:
+        assert vm.max() < pd.Period(testStart) and R.index.max() < pd.Period(testStart)
+
     ck = args.out + "/checkpoints/"
     os.makedirs(ck, exist_ok=True)
     rows, chosen = [], []
@@ -173,13 +166,28 @@ if __name__ == "__main__":
         mths = vm[vm.year == yr]
         trainEnd = mths.min() - gap - 1
         tr = Y.index <= trainEnd
-        cols = ports if pub is None else [p for p in ports if pub[p] < yr]
-        xcols = [c for c in X.columns if c.rsplit("_", 1)[0] in cols]
-        Xtr, Ytr = X.loc[tr, xcols].values, Y.loc[tr, cols].values
+        # targets: all ports, or pub-filtered.
+        tgt = ports if pub is None else [p for p in ports if pub[p] < yr]
+        # inputs: pub-filtered for pit_mode=both; all ports for pit_mode=targets.
+        inp = tgt if (pub is None or args.pit_mode == "both") else ports
+        xcols = [c for c in X.columns if c.rsplit("_", 1)[0] in inp]
+        Xtr, Ytr = X.loc[tr, xcols].values, Y.loc[tr, tgt].values
         xs, xt = scale(Xtr, X.loc[mths, xcols].values)
         P = {"hm": np.tile(Ytr.mean(0), (len(mths), 1))}
-        rec = {"year": yr, "n_train_months": int(tr.sum()), "n_ports": len(cols), "n_inputs": len(xcols)}
+        rec = {"year": yr, "n_train_months": int(tr.sum()), "n_ports": len(tgt),
+               "n_inputs_shared": len(xcols)}
+
+        if "ols" in fitted:
+            pOLS = np.zeros((len(mths), len(tgt)))
+            for j, p in enumerate(tgt):
+                ztr = np.c_[R_lag1.loc[Y.index[tr], p].values, R_mom12.loc[Y.index[tr], p].values]
+                zva = np.c_[R_lag1.loc[mths, p].values, R_mom12.loc[mths, p].values]
+                pOLS[:, j] = ols_predict(ztr, Ytr[:, j], zva)
+            P["ols"] = pOLS
+
         for m in fitted:
+            if m == "ols":
+                continue
             grid = ridgeGrid if m == "ridge" else enetGrid
             i = pick(m, Xtr, Ytr, grid, args.jobs)
             Pm, nz = fit_predict(m, xs, Ytr, xt, grid, args.jobs)
@@ -190,7 +198,7 @@ if __name__ == "__main__":
                 rec[m + "_mean_nonzero"] = float(nz[i].mean())
         chosen.append(rec)
         for i, t in enumerate(mths):
-            for j, p in enumerate(cols):
+            for j, p in enumerate(tgt):
                 rows.append((str(t), p, Y.loc[t, p], *[P[m][i, j] for m in models]))
         pickle.dump((rows[nrow:], rec), open(ck + f"{yr}.pkl", "wb"))
         print(yr, rec, f"{time.time() - t0:.0f}s", flush=True)
@@ -200,25 +208,13 @@ if __name__ == "__main__":
     preds.to_csv(args.out + "/val_predictions.csv", index=False)
     chosen.to_csv(args.out + "/chosen.csv", index=False)
 
-    D = {c: preds.pivot(index="month", columns="port", values=c).values for c in ["r", *models]}
-    res = {"panel": [str(R.index.min()), str(R.index.max()), len(R)], "n_signals": len(ports),
-           "n_inputs_max": X.shape[1], "pit": args.pit, "val_months": preds.month.nunique(),
-           "val_forecasts": len(preds), "test_period_loaded": False}
-    for m in fitted:
-        bs = boot(D, lambda d: r2(d, m), rng)
-        res["r2os_" + m] = [r2(D, m), *np.percentile(bs, [2.5, 97.5])]
-    for m in models:
-        bs = boot(D, lambda d: sr(d, m), rng)
-        res["sharpe_" + m] = [sr(D, m), *np.percentile(bs, [2.5, 97.5])]
-        res["turnover_" + m] = float(turnover(D, m).mean())
-        res["sharpe_net_" + m] = {str(c): sr(D, m, c) for c in costs}
-    for m in fitted:
-        bs = boot(D, lambda d: sr(d, m) - sr(d, "hm"), rng)
-        res[f"sharpe_{m}_minus_hm"] = [sr(D, m) - sr(D, "hm"), *np.percentile(bs, [2.5, 97.5])]
-        cs = np.linspace(0, 2, 2001)       # break-even one-way cost (%) where net sharpe ties hist. mean
-        gapc = np.array([sr(D, m, c) - sr(D, "hm", c) for c in cs])
-        res[f"breakeven_cost_{m}"] = float(cs[np.argmax(gapc <= 0)]) if (gapc <= 0).any() else None
-        res[f"forecast_sd_{m}"] = float(preds.groupby("port")[m].std().mean())
-    res["forecast_sd_hm"] = float(preds.groupby("port")["hm"].std().mean())
+    meta = {"panel": [str(R.index.min()), str(R.index.max()), len(R)],
+            "pit": args.pit, "pit_mode": args.pit_mode if args.pit else None,
+            "final": args.final, "eval_window": [vStart, vEnd],
+            "n_inputs_max": X.shape[1], "test_period_loaded": bool(args.final)}
+    res = compute_results(preds, models, meta=meta)
     json.dump(res, open(args.out + "/results.json", "w"), indent=1, default=float)
-    print(json.dumps(res, indent=1, default=float))
+    # print a trimmed view so the console does not get buried in per-portfolio R2
+    short = {k: v for k, v in res.items() if k != "per_portfolio_r2"}
+    short["per_portfolio_r2_count"] = len(res.get("per_portfolio_r2", {}))
+    print(json.dumps(short, indent=1, default=float))
