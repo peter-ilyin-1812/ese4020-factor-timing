@@ -106,6 +106,11 @@ def compute_results(preds, models, meta=None):
     # R2_OS: four crisis variants x three block lengths, for each fitted model.
     # The paper uses the full-window, blk=12 value as the primary and ex_both as the
     # main-text robustness; the other 10 variants per model are appendix material.
+    #
+    # Year array is included in D so that after bootstrap resampling (which shuffles
+    # row order), each draw recomputes the crisis mask from its own resampled years,
+    # keeping the CI consistent with the point estimate.
+    D_yr = {**D, "_yr": yr}
     r2_block = {}
     for variant, fn in crisis.items():
         mask = fn(yr)
@@ -113,7 +118,7 @@ def compute_results(preds, models, meta=None):
         for m in fitted:
             for blk in blks:
                 key = (m, variant, blk)
-                r2_block[key] = ci(D, lambda d, m=m, mk=mask: r2(d, m, mk), blk)
+                r2_block[key] = ci(D_yr, lambda d, m=m, cfn=fn: r2(d, m, cfn(d["_yr"])), blk)
         # flat keys the paper reads directly (12-month blocks)
         for m in fitted:
             res[f"r2os_{m}_{variant}"] = r2_block[(m, variant, primary_blk)]

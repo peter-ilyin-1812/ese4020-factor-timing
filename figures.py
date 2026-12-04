@@ -38,7 +38,7 @@ for ax, d in zip(axs, dirs):
     ax.axhline(0, color="#8a8984", lw=0.8)
     ax.set_title(LABEL.get(os.path.basename(d), d), fontsize=8)
     ax.grid(axis="y", color="#e6e5e0", lw=0.6)
-    ax.set_xlabel("Month", fontsize=7)
+    ax.set_xlabel("Year", fontsize=8)
     xmin, xmax = p["month"].min(), p["month"].max()
     pad = pd.Timedelta(days=180)
     ax.set_xlim(xmin - pad, xmax + pad)
