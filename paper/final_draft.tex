@@ -155,6 +155,7 @@ Elastic net & $+1.95$ [$-2.73$, $+6.45$] & 1.53 & $+0.28$ [$-0.13$, $+0.83$] \\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
 Universe & Model & $\ros$ (\%) & Sharpe & Sharpe $-$ HM & Net Sh.$-$HM ($c{=}0.25$) & B.-even \\
@@ -177,7 +178,8 @@ Published only & Hist.\ mean & 0 & 1.21 & --- & --- & --- \\
  & Lasso       & $+0.04$ [$-0.64$, $+0.81$] & 1.35 & $+0.14$ [$-0.07$, $+0.35$] & $-0.07$ [$-0.27$, $+0.14$] & 0.17 \\
  & Elastic net & $-0.01$ [$-0.99$, $+1.07$] & 1.29 & $+0.08$ [$-0.10$, $+0.27$] & $-0.13$ [$-0.32$, $+0.05$] & 0.10 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \textbf{Pre-specified outcome.} Lasso on 152 signals produces a timing Sharpe of $1.40$ versus a historical-mean Sharpe of $1.23$ (gain $+0.18$ [$-0.05, +0.42$]), $\ros\!=\!-0.04\%$ [$-0.71, +0.72$], and a break-even one-way cost of $0.20\%$. The direction is consistent with the validation window ($+0.27$ [$-0.06, +0.51$]), the Sharpe gain's lower interval bound is slightly negative on both periods, and the magnitude of the gain is smaller on the test period than on validation. Costs eliminate the gain: at $c\!=\!0.25\%$, net Sharpe minus the historical-mean's is $-0.05$ [$-0.27, +0.18$].
@@ -228,6 +230,7 @@ On the held-out 2010--2024 period, the pre-specified lasso-on-152-signals specif
 \appendix
 \renewcommand{\thetable}{A\arabic{table}}
 \setcounter{table}{0}
+\clearpage
 
 \section{Block-bootstrap robustness (152 signals, full window)}
 \label{sec:app_blocks}
