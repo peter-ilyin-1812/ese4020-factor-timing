@@ -17,7 +17,7 @@
 
 \author{%
   Saranya Anantapantula \And David Cheng \And Peter Ilyin\\
-  \footnotesize Video: \url{INSERT\_VIDEO\_LINK\_HERE}
+  \footnotesize Video: \url{https://youtu.be/nfyQCdJfDAY}
 }
 
 \begin{document}
@@ -107,7 +107,7 @@ Published only & Hist.\ mean & 0 & 1.25 & --- & --- \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figs/cum_r2.pdf}
-\caption{Running total, through the validation window, of the model's reduction in squared forecast error relative to the historical mean, pooled across portfolios within each month and divided by the historical mean's total squared error over the whole window: at month $T$ the plotted value is $100\sum_{t\le T}\sum_j\big[(r_{j,t}-\bar r_{j,t})^2-(r_{j,t}-\hat r_{j,t})^2\big]\big/\sum_{j,t}(r_{j,t}-\bar r_{j,t})^2$. The denominator is a full-window constant, so the final value equals the $\ros$ in Table~\ref{tab:main}. A rising segment means the model's squared error \emph{pooled over all portfolios} was lower than the historical mean's in those months; it does not mean the model beat the benchmark for every individual portfolio. For lasso in the 152-signal panel, none of its 131 rising months has every portfolio beating the historical mean, and a median of 13\% of portfolios (maximum 33\%) do worse in a rising month; the same holds for the other three models. OLS (purple) is negative in every universe; the regularized models accumulate most of their gain in 2000--2001 and give it back in 2001--2003 and the 2009 momentum crash. The ``PIT targets'' panel (\S\ref{sec:analysis}) is a diagnostic, not an investable strategy.}
+\caption{Running total, through the validation window, of the model's reduction in squared forecast error relative to the historical mean, pooled across portfolios within each month and divided by the historical mean's total squared error over the whole window: at month $T$ the plotted value is $100\sum_{t\le T}\sum_j\big[(r_{j,t}-\bar r_{j,t})^2-(r_{j,t}-\hat r_{j,t})^2\big]\big/\sum_{j,t}(r_{j,t}-\bar r_{j,t})^2$. The denominator is a full-window constant, so the final value equals the $\ros$ in Table~\ref{tab:main}. A rising segment means the model's squared error \emph{pooled over all portfolios} was lower than the historical mean's in those months; it does not mean the model beat the benchmark for every individual portfolio. For lasso in the 152-signal panel, none of its 131 rising months has every portfolio beating the historical mean, and a median of 13\% of portfolios (max 33\%) do strictly worse in a rising month, with the rest tied because lasso's forecast equals the historical mean exactly for most portfolios after 2004 (ties excluded from the worse-\% count). None of the other three models ever has all portfolios beating in a rising month either. Elastic net, which also zeroes coefficients, ties often (median strictly-worse 19\%); ridge and OLS never tie (41\% and 42\%). OLS (purple) is negative in every universe; the regularized models accumulate most of their gain in 2000--2001 and give it back in 2001--2003 and the 2009 momentum crash. The ``PIT targets'' panel (\S\ref{sec:analysis}) is a diagnostic, not an investable strategy.}
 \label{fig:cum}
 \end{figure}
 
@@ -138,7 +138,7 @@ Elastic net & $+1.95$ [$-2.73$, $+6.45$] & 1.53 & $+0.28$ [$-0.13$, $+0.83$] \\
 \end{tabular}
 \end{table}
 
-\textbf{Net Sharpe at trading costs.} We bootstrap the timing Sharpe net of one-way trading costs at $c\in\{0.10,0.25,0.50\}\%$ against the same-cost historical mean. On 152 signals at $c=0.25\%$, lasso and elastic net are still (insignificantly) ahead of the historical mean (differences $+0.08$ [$-0.24,+0.31$] and $+0.02$ [$-0.30,+0.24$]); at $c=0.50\%$ elastic net turns significantly negative ($-0.24\,[-0.55,-0.02]$) and ridge is sharply worse ($-1.22\,[-1.68,-0.93]$).
+\textbf{Net Sharpe at trading costs.} We bootstrap the timing Sharpe net of one-way trading costs at $c\in\{0.10,0.25,0.50\}\%$ against the same-cost historical mean. On 152 signals at $c=0.25\%$, lasso and elastic net point estimates remain ahead of the historical mean, with intervals containing zero (differences $+0.08$ [$-0.24,+0.31$] and $+0.02$ [$-0.30,+0.24$]); at $c=0.50\%$ elastic net turns significantly negative ($-0.24\,[-0.55,-0.02]$) and ridge is sharply worse ($-1.22\,[-1.68,-0.93]$).
 
 \textbf{Sparsity and block-length robustness.} Lasso keeps very few inputs: 1--5 of 60 with 5 signals, 2--10 of 1{,}824 with 152 signals; after 2004 it keeps almost none, so its forecasts collapse to the historical mean. Ridge forecasts move roughly twelve times as much as the historical mean's on 5 signals (monthly s.d.\ 1.61\% vs.\ 0.13\%): ridge is noisier, not more informative. Table~\ref{tab:blocks} shows that 6- and 24-month blocks give qualitatively identical intervals for every statistic.
 
